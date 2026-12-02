@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bulb Studio</title>
+<style>
+  :root { --bg:#0e0f13; --card:#171920; --line:#262933; --text:#e9eaee; --mute:#8a8f9c; --glow:#ff5a1e; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  .wrap { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+  header { display:flex; align-items:center; gap:16px; margin-bottom:22px; }
+  .orb { width:54px; height:54px; border-radius:50%; background:var(--glow); box-shadow:0 0 40px var(--glow); transition:background .25s, box-shadow .25s, opacity .25s; }
+  .orb.off { opacity:.15; box-shadow:none; }
+  h1 { font-size:22px; font-weight:650; letter-spacing:-.3px; }
+  .sub { color:var(--mute); font-size:13px; margin-top:2px; }
+  .power { margin-left:auto; width:58px; height:32px; border-radius:20px; border:none; background:var(--line); cursor:pointer; position:relative; transition:background .2s; }
+  .power::after { content:""; position:absolute; top:4px; left:4px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .2s; }
+  .power.on { background:#3ecf7a; } .power.on::after { left:30px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:1.2px; color:var(--mute); font-weight:600; margin-bottom:14px; }
+  .row { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .row:last-child { margin-bottom:0; }
+  .row label { width:90px; font-size:14px; color:var(--mute); }
+  .row .val { width:44px; text-align:right; font-variant-numeric:tabular-nums; font-size:14px; }
+  input[type=range] { flex:1; accent-color:var(--glow); }
+  .temp { background:linear-gradient(90deg,#ffb35c,#fff,#cfe3ff); height:6px; border-radius:3px; -webkit-appearance:none; appearance:none; }
+  .temp::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:#fff; border:2px solid #444; }
+  .swatches { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .sw { width:34px; height:34px; border-radius:50%; border:2px solid transparent; cursor:pointer; transition:transform .15s; }
+  .sw:hover { transform:scale(1.12); }
+  input[type=color] { width:42px; height:42px; border:none; background:none; cursor:pointer; padding:0; }
+  .modes { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+  .mode { background:#1f222b; border:1px solid var(--line); color:var(--text); border-radius:12px; padding:14px; font-size:14px; cursor:pointer; text-align:left; transition:all .15s; }
+  .mode:hover { border-color:#3a3e4b; }
+  .mode.active { border-color:var(--glow); background:#2a1d17; box-shadow:0 0 0 1px var(--glow) inset; }
+  .mode small { display:block; color:var(--mute); font-size:12px; margin-top:4px; }
+  .live { font-size:13px; color:var(--mute); margin-top:12px; min-height:18px; }
+  .err { color:#ff6b6b; }
+  select, input[type=text] { background:#1f222b; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 10px; font-size:14px; }
+  input[type=text] { flex:1; }
+  .btn { background:#262a35; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  .btn:hover { background:#2f3441; }
+  .found { font-size:13px; color:var(--mute); margin-top:8px; }
+  .found span { color:var(--text); cursor:pointer; text-decoration:underline; margin-right:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="orb" id="orb"></div>
+    <div><h1>Bulb Studio</h1><div class="sub" id="sub">Connecting…</div></div>
+    <button class="power" id="power" title="Power"></button>
+  </header>
+
+  <div class="card">
+    <h2>Light</h2>
+    <div class="row"><label>Brightness</label><input type="range" id="bri" min="10" max="100"><span class="val" id="briV"></span></div>
+    <div class="row"><label>White</label><input type="range" class="temp" id="temp" min="2200" max="6500" step="100" value="4000"><span class="val" id="tempV">4000K</span></div>
+    <div class="row"><label>Color</label>
+      <div class="swatches" id="sw"><input type="color" id="picker" value="#ff5a1e"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Modes</h2>
+    <div class="modes" id="modes"></div>
+    <div class="live" id="live"></div>
+  </div>
+
+  <div class="card">
+    <h2>Tuning</h2>
+    <div class="row"><label>Speed</label><input type="range" id="speed" min="0.2" max="4" step="0.1"><span class="val" id="speedV"></span></div>
+    <div class="row"><label>Beat sens.</label><input type="range" id="sens" min="0.4" max="2" step="0.05"><span class="val" id="sensV"></span></div>
+    <div class="row"><label>Screen react</label><input type="range" id="react" min="0" max="1" step="0.05"><span class="val" id="reactV"></span></div>
+    <div class="row"><label>Music style</label>
+      <select id="mstyle"><option value="colors">New color every beat</option><option value="pulse">Pulse my color</option></select></div>
+    <div class="row"><label>Monitor</label>
+      <select id="monitor"><option value="1">Monitor 1</option><option value="2">Monitor 2</option><option value="3">Monitor 3</option></select></div>
+  </div>
+
+  <div class="card">
+    <h2>Bulbs</h2>
+    <div class="row"><input type="text" id="ips" placeholder="192.168.1.50, 192.168.1.51"><button class="btn" id="save">Save</button><button class="btn" id="disc">Find bulbs</button></div>
+    <div class="found" id="found"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const api = (path, body) => fetch('/api/' + path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(r => r.json());
+const hints = { fade:'Smooth rainbow', slow_fade:'Very slow drift', breathe:'Light ↔ dark pulse', cycle:'Jump through colors', music:'Follows the beat', screen:'Matches your screen' };
+const presets = ['#ff003c','#ff7800','#ffdc00','#00ff78','#00b4ff','#5a00ff','#ff00c8','#ffffff'];
+let S = null, dragging = false;
+
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+const hex2rgb = h => ({ r:parseInt(h.slice(1,3),16), g:parseInt(h.slice(3,5),16), b:parseInt(h.slice(5,7),16) });
+const rgb2hex = (r,g,b) => '#' + [r,g,b].map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+
+presets.forEach(c => { const d = document.createElement('div'); d.className='sw'; d.style.background=c; d.onclick = () => { $('picker').value = c; sendColor(c); }; $('sw').insertBefore(d, $('picker')); });
+
+const sendColor = debounce(c => api('color', hex2rgb(c)).then(render), 60);
+$('picker').oninput = e => sendColor(e.target.value);
+$('bri').oninput = debounce(e => { $('briV').textContent = e.target.value; api('brightness', {value:+e.target.value}).then(render); }, 60);
+$('temp').oninput = debounce(e => { $('tempV').textContent = e.target.value + 'K'; api('white', {temp:+e.target.value}).then(render); }, 80);
+$('power').onclick = () => api('power', {on: !S.state.on}).then(render);
+const setting = (id, key, fmt, num=true) => $(id).oninput = debounce(e => { const v = num ? +e.target.value : e.target.value; if (fmt) $(id+'V').textContent = fmt(v); api('settings', {[key]: v}).then(render); }, 80);
+setting('speed', 'speed', v => v.toFixed(1) + '×');
+setting('sens', 'sensitivity', v => v.toFixed(2));
+setting('react', 'screen_react', v => Math.round(v*100) + '%');
+setting('mstyle', 'music_style', null, false);
+$('monitor').onchange = e => api('settings', {monitor:+e.target.value}).then(render);
+let ipsDirty = false;
+$('ips').oninput = () => ipsDirty = true;
+function connect(ips) {
+  $('found').textContent = 'Connecting…';
+  api('bulbs', {ips}).then(r => { ipsDirty = false; render(r);
+    const ok = r.bulbs.filter(ip => r.online[ip]);
+    $('found').innerHTML = !r.bulbs.length ? 'No IP entered.' : ok.length ? `<b style="color:#3ecf7a">Connected</b> to ${ok.join(', ')} — the bulb should have blinked green.` : '<span class="err">Saved, but the bulb did not answer. Check the IP and that the laptop is on the same Wi-Fi (not a guest network). On Mac, allow Terminal under Privacy &amp; Security → Local Network.</span>';
+  });
+}
+$('save').onclick = () => connect($('ips').value.split(','));
+$('disc').onclick = () => { $('found').textContent = 'Searching…'; api('discover', {}).then(r => {
+  if (!r.found.length) { $('found').textContent = 'No bulbs found. Check they are on the same Wi-Fi, or type the IP from the WiZ app.'; return; }
+  $('found').innerHTML = 'Found: ' + r.found.map(b => `<span>${b.ip}</span>`).join('');
+  $('found').querySelectorAll('span').forEach(s => s.onclick = () => { const cur = [...S.bulbs]; if (!cur.includes(s.textContent)) cur.push(s.textContent); connect(cur); });
+}); };
+
+function render(s) {
+  S = s;
+  const st = s.state, set = s.settings;
+  $('power').classList.toggle('on', st.on);
+  const orbColor = st.temp ? (st.temp < 3500 ? '#ffc27a' : '#f4f6ff') : rgb2hex(st.r, st.g, st.b);
+  const orb = $('orb'); orb.classList.toggle('off', !st.on);
+  orb.style.background = orbColor; orb.style.boxShadow = st.on ? `0 0 ${20 + st.dimming*0.6}px ${orbColor}` : 'none';
+  document.documentElement.style.setProperty('--glow', rgb2hex(...set.color));
+  if (!ipsDirty && document.activeElement !== $('ips')) $('ips').value = s.bulbs.join(', ');
+  const on = s.bulbs.filter(ip => s.online[ip]).length;
+  $('sub').textContent = s.bulbs.length ? `${on}/${s.bulbs.length} bulb${s.bulbs.length>1?'s':''} online · ${s.mode ? s.modes.find(m=>m.key===s.mode).label : (st.on ? 'Static' : 'Off')}` : 'No bulb set — add its IP below';
+  if (document.activeElement !== $('bri')) { $('bri').value = set.brightness; $('briV').textContent = set.brightness; }
+  if (document.activeElement !== $('speed')) { $('speed').value = set.speed; $('speedV').textContent = (+set.speed).toFixed(1)+'×'; }
+  if (document.activeElement !== $('sens')) { $('sens').value = set.sensitivity; $('sensV').textContent = (+set.sensitivity).toFixed(2); }
+  if (document.activeElement !== $('react')) { $('react').value = set.screen_react; $('reactV').textContent = Math.round(set.screen_react*100)+'%'; }
+  $('mstyle').value = set.music_style; $('monitor').value = set.monitor;
+  const box = $('modes');
+  if (!box.children.length) s.modes.forEach(m => { const b = document.createElement('button'); b.className='mode'; b.dataset.key=m.key; b.innerHTML = `${m.label}<small>${hints[m.key]||''}</small>`; b.onclick = () => api('mode', {mode: S.mode === m.key ? null : m.key}).then(render); box.appendChild(b); });
+  [...box.children].forEach(b => b.classList.toggle('active', b.dataset.key === s.mode));
+  const i = s.info || {};
+  $('live').innerHTML = i.error ? `<span class="err">${i.error}</span>` : s.mode === 'music' ? `Beats: ${i.beats||0}${i.bpm ? ' · ~' + i.bpm + ' BPM' : ''}` : s.mode === 'screen' && i.screen_rgb ? `Screen color: rgb(${i.screen_rgb.join(', ')})` : '';
+}
+
+api('status').then(render);
+setInterval(() => api('status').then(render), 400);
+</script>
+</body>
+</html>
