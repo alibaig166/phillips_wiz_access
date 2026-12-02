@@ -50,7 +50,7 @@ def open_loopback():
             raise RuntimeError("Install BlackHole 2ch to let Music Sync hear your Mac's audio (see README)")
     else:
         mic = sc.get_microphone(id=str(sc.default_speaker().name), include_loopback=True)
-    rec = mic.recorder(samplerate=rate, blocksize=HOP)
+    rec = mic.recorder(samplerate=rate, blocksize=512 if sys.platform == "darwin" else HOP)
     rec.__enter__()
     return rate, (lambda: rec.record(numframes=HOP).mean(axis=1)), (lambda: rec.__exit__(None, None, None))
 
